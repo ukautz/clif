@@ -7,6 +7,7 @@ import (
 	"os"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -111,6 +112,33 @@ var RenderChooseQuery = func() string {
 	return "Choose: "
 }
 
+type numericChoiceKeys struct {
+	sort.StringSlice
+	values map[string]int64
+}
+
+func (keys numericChoiceKeys) Less(i, j int) bool {
+	a, b := keys.values[keys.StringSlice[i]], keys.values[keys.StringSlice[j]]
+	if a == b {
+		return keys.StringSlice.Less(i, j)
+	}
+	return a < b
+}
+
+// Keep the usual string order unless every key is a decimal integer.
+func sortChoiceKeys(keys []string) {
+	values := make(map[string]int64, len(keys))
+	for _, key := range keys {
+		value, err := strconv.ParseInt(key, 10, 64)
+		if err != nil {
+			sort.Strings(keys)
+			return
+		}
+		values[key] = value
+	}
+	sort.Sort(numericChoiceKeys{keys, values})
+}
+
 func (this *DefaultInput) Choose(question string, choices map[string]string) string {
 	options := RenderChooseQuestion(question)
 	keys := []string{}
@@ -121,7 +149,7 @@ func (this *DefaultInput) Choose(question string, choices map[string]string) str
 		}
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	sortChoiceKeys(keys)
 	for _, k := range keys {
 		options += RenderChooseOption(k, choices[k], max)
 	}
